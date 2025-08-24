@@ -10,5 +10,6 @@ libbzip2_la_SOURCES = blocksort.c \
 			huffman.c \
 			randtable.c
 
-noinst_HEADERS = bzlib.h \
+noinst_HEADERS = bz_version.h \
+		 bzlib.h \
 		 bzlib_private.h
