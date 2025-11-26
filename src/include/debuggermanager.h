@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <wx/string.h>
+#include <wx/panel.h>
 
 #include "prep.h"
 #include "settings.h"

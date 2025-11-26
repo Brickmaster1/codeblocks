@@ -1030,7 +1030,7 @@ int CodeBlocksApp::BatchJob()
             idx = prj->SelectTarget(idx, false);
             if (idx == -1)
                 return 0; // no target selected: just abort
-            m_BatchTarget = prj->GetBuildTarget(idx)->GetTitle();
+                m_BatchTarget = prj->GetBuildTarget(idx)->GetTitle();
         }
     }
 
@@ -1040,12 +1040,23 @@ int CodeBlocksApp::BatchJob()
     const wxString title(wxString::Format(_("Building '%s' (target '%s')"), wxFileNameFromPath(wxString(argv[argc-1])), m_BatchTarget));
     wxTaskBarIcon* tbIcon = new wxTaskBarIcon();
     tbIcon->SetIcon(
-            #ifdef __WXMSW__
-                wxICON(A_MAIN_ICON),
-            #else
-                wxIcon(app_xpm),
-            #endif // __WXMSW__
-                title);
+#ifdef __WXQT__
+        [&]() -> wxIcon {
+            wxIconBundle bundle;
+            bundle.AddIcon(wxIcon("app_16.png", wxBITMAP_TYPE_PNG));
+            bundle.AddIcon(wxIcon("app_24.png", wxBITMAP_TYPE_PNG));
+            bundle.AddIcon(wxIcon("app_48.png", wxBITMAP_TYPE_PNG));
+            bundle.AddIcon(wxIcon("app_256.png", wxBITMAP_TYPE_PNG));
+            return bundle.GetIcon(wxSize(48, 48));  // default taskbar size
+        }(),
+#else
+    #ifdef __WXMSW__
+            wxICON(A_MAIN_ICON),
+    #else
+            wxIcon(app_xpm),
+    #endif
+#endif
+    title);
 
     const wxString bb_title(m_pBatchBuildDialog->GetTitle());
     m_pBatchBuildDialog->SetTitle(bb_title+" - "+title);

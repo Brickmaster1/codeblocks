@@ -90,35 +90,30 @@ void cbTreeCtrl::OnMouseMove( wxMouseEvent & event )
     CalculateScrollingAfterMove(mousePt.x, mousePt.y);
 }
 
-void cbTreeCtrl::Scroll( bool bScrollUp )
+void cbTreeCtrl::Scroll(bool bScrollUp)
 {
-
     // Scrolling by dragging is currently not natively supported
     // by wxWidgets. We have to implement it by hand
-    // i encoutered a strange behaviour on linux that LineUp and LineDow
-    // only move the scroll bar but do not redraw the tree at the
+    // On Linux, LineUp and LineDown only move the scroll bar but do not redraw the tree at the
     // current scroll position.
-
-#ifdef __WXMSW__
     bool refresh = false;
-    if ( bScrollUp )
-        refresh = LineUp( );
+#ifdef __WXMSW__
+    if (bScrollUp)
+        refresh = LineUp();
     else
-        refresh = LineDown( );
-
-    if (refresh)
-        Refresh( true );
+        refresh = LineDown();
 #else
-    // On linux we scroll by getting the current window position
-    // and add some pixel to it. The User has to move the mouse
-    // to actively scroll.
-    int x = 0, y = 0;
-    GetViewStart(&y, &y);
-    if ( bScrollUp )
-        wxTreeCtrl::Scroll(x, y - 5);
+    int x = GetScrollPos(wxHORIZONTAL);
+    int y = GetScrollPos(wxVERTICAL);
+    if (bScrollUp)
+        y -= 5;
     else
-        wxTreeCtrl::Scroll(x, y + 5);
+        y += 5;
+    SetScrollPos(wxVERTICAL, y, true);  // true = refresh
+    refresh = true;
 #endif // __WXMSW__
+    if (refresh)
+        Refresh(true);
 }
 
 void cbTreeCtrl::OnBeginDrag(wxTreeEvent& event)

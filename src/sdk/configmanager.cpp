@@ -50,7 +50,9 @@
 #include <stdlib.h>
 
 #ifdef __linux__
-#include <glib.h>
+    #ifdef __WXGTK__
+    #include <glib.h>
+    #endif
 #endif // __linux__
 
 template<> CfgMgrBldr* DLLIMPORT Mgr<CfgMgrBldr>::instance = nullptr;
@@ -565,22 +567,15 @@ inline wxString ConfigManager::GetUserDataFolder()
 {
     if (has_alternate_user_data_path)
         return alternate_user_data_path;
-#ifdef __WINDOWS__
+    #ifdef __WINDOWS__
     TCHAR buffer[MAX_PATH];
     if (!ConfigManager::has_alternate_user_data_path && ::GetEnvironmentVariable(_T("APPDATA"), buffer, MAX_PATH))
         return wxString::Format(_T("%s\\CodeBlocks"), buffer);
     else
         return wxStandardPathsBase::Get().GetUserDataDir();
-#else
-#ifdef __linux__
-    gchar *filename = g_build_filename(g_get_user_config_dir(), "codeblocks", nullptr);
-    wxString result=wxString::FromUTF8(filename);
-    g_free(filename);
-    return result;
-#else
-    return wxStandardPathsBase::Get().GetUserDataDir();
-#endif // __linux__
-#endif // __WINDOWS__
+    #else
+    return wxStandardPathsBase::Get().GetUserConfigDir() + wxFILE_SEP_PATH + _T("codeblocks");
+    #endif // __WINDOWS__
 }
 
 bool ConfigManager::SetUserDataFolder(const wxString &user_data_path)
@@ -1502,77 +1497,78 @@ void ConfigManager::InitPaths()
             ConfigManager::plugin_path_global = data_path_global + _T("/plugins");
         else
         {
-#ifdef __WXGTK__
-            // It seems we can not longer rely on wxStandardPathsBase::Get().GetPluginsDir(),
-            // because its behaviour has changed on some systems (at least Fedora 14 64-bit).
-            // So we create the pathname manually
-            ConfigManager::plugin_path_global = ((const wxStandardPaths&)wxStandardPaths::Get()).GetInstallPrefix() + _T("/lib/codeblocks/plugins");
-            // first assume, we use standard-paths
+            // Generic Unix/Linux path (works for GTK, Qt, etc.)
+            wxString prefix = ((const wxStandardPaths&)wxStandardPaths::Get()).GetInstallPrefix();
+            ConfigManager::plugin_path_global = prefix + _T("/lib/codeblocks/plugins");
+
+            // Fallback for 64-bit systems if lib/ doesn't exist
             if (!wxDirExists(ConfigManager::plugin_path_global) && wxIsPlatform64Bit())
             {
-                // if standard-path does not exist and we are on 64-bit system, use lib64 instead
-                ConfigManager::plugin_path_global = ((const wxStandardPaths&)wxStandardPaths::Get()).GetInstallPrefix() + _T("/lib64/codeblocks/plugins");
+                ConfigManager::plugin_path_global = prefix + _T("/lib64/codeblocks/plugins");
             }
-#endif // __WXGTK__
+
+            // Final sanity check: If still invalid, log warning (optional, for debugging)
+            if (!wxDirExists(ConfigManager::plugin_path_global))
+            {
+                Manager::Get()->GetLogManager()->LogWarning(F(_("Plugins path not found: %s"), plugin_path_global.wx_str()));
+            }
         }
     }
 #endif
 
     wxString dataPathUser = ConfigManager::config_folder + wxFILE_SEP_PATH + _T("share");
-#ifdef __linux__
+#ifdef __WXGTK__
+    // GTK-specific: Use glib for user data dir
     if (!has_alternate_user_data_path)
     {
         gchar *filename = g_build_filename(g_get_user_data_dir(), nullptr);
         dataPathUser = wxString::FromUTF8(filename);
         g_free(filename);
     }
-#endif // __linux__
-
+#else
+    // Portable fallback (Qt, macOS, etc.): Use wxStandardPaths
+    dataPathUser = wxStandardPathsBase::Get().GetUserDataDir();
+#endif // __WXGTK__
     ConfigManager::data_path_user = dataPathUser + wxFILE_SEP_PATH + _T("codeblocks");
-
     // if user- and global-datapath are the same (can happen in portable mode) we run in conflicts
     // so we extend the user-datapath with the users name
     if (wxFileName(ConfigManager::data_path_user) == wxFileName(ConfigManager::data_path_global))
         ConfigManager::data_path_user.append("." + wxGetUserId());
-
-    CreateDirRecursively(ConfigManager::config_folder);
-    CreateDirRecursively(ConfigManager::data_path_user   + _T("/plugins/"));
-    CreateDir(ConfigManager::data_path_user   + _T("/scripts/"));
-
+        CreateDirRecursively(ConfigManager::config_folder);
+    CreateDirRecursively(ConfigManager::data_path_user + _T("/plugins/"));
+    CreateDir(ConfigManager::data_path_user + _T("/scripts/"));
     ConfigManager::temp_folder = wxStandardPathsBase::Get().GetTempDir();
 }
 
 void ConfigManager::MigrateFolders()
 {
-#ifdef __linux__
+#ifdef __WXGTK__
+    // GTK/Linux-specific: Migrate from old ~/.codeblocks to ~/.config/codeblocks
     // if the old config-folder (~/.codeblocks) does not exist, we have nothing to do.
     if (!wxDirExists(wxStandardPaths::Get().GetUserDataDir()))
         return;
-
     // ConfigManager::config_folder might be the portable-path but we want to migrate the standard-conform folder,
     // but only if it not already exists
     wxString newConfigFolder = wxString::FromUTF8(g_build_filename (g_get_user_config_dir(), "codeblocks", nullptr));
     // if the new config folder already exist, we step out immediately
     if (wxDirExists(newConfigFolder))
         return;
-
     wxString oldConfigFolder = wxStandardPaths::Get().GetUserDataDir();
     wxString oldDataFolder = oldConfigFolder + wxFILE_SEP_PATH + _T("share") + wxFILE_SEP_PATH + _T("codeblocks");
     wxString newDataFolder = wxString::FromUTF8(g_build_filename (g_get_user_data_dir(), nullptr)) + wxFILE_SEP_PATH + _T("codeblocks");
     wxString msg;
     msg = F(_("The places where the configuration files and user-data files are stored\n"
-              "have been changed to be more standard-conform.\n"
-              "\n"
-              "Now moving \"%s\"\n"
-              "to \"%s\"\n"
-              "and \"%s\"\n"
-              "to \"%s\".\n"),
-            oldDataFolder.wx_str(),
+    "have been changed to be more standard-conform.\n"
+    "\n"
+    "Now moving \"%s\"\n"
+    "to \"%s\"\n"
+    "and \"%s\"\n"
+    "to \"%s\".\n"),
+    oldDataFolder.wx_str(),
             newDataFolder.wx_str(),
             oldConfigFolder.wx_str(),
             newConfigFolder.wx_str());
     cbMessageBox(msg, _("Try to migrate config-folder ..."), wxICON_INFORMATION);
-
     bool success = true;
     if (wxDirExists(oldDataFolder))
     {
@@ -1590,18 +1586,18 @@ void ConfigManager::MigrateFolders()
     if (!success)
     {
         msg = F(_("Error moving \"%s\"\n"
-                  "to \"%s\"\n"
-                  "or \"%s\"\n"
-                  "to \"%s\".\n\n"
-                  "Please check the folders manually (access rights?) !\n"
-                  "A new configuration will be created from scratch!"),
-                oldDataFolder.wx_str(),
+        "to \"%s\"\n"
+        "or \"%s\"\n"
+        "to \"%s\".\n\n"
+        "Please check the folders manually (access rights?) !\n"
+        "A new configuration will be created from scratch!"),
+        oldDataFolder.wx_str(),
                 newDataFolder.wx_str(),
                 oldConfigFolder.wx_str(),
                 newConfigFolder.wx_str());
         cbMessageBox(msg, _("Error migrating config-folder ..."), wxICON_ERROR);
     }
-#endif // __linux__
+#endif // __WXGTK__
 }
 
 void ConfigManagerWrapper::Write(const wxString& name, const wxString& value, bool ignoreEmpty)

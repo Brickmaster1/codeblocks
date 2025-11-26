@@ -718,28 +718,28 @@ BEGIN_EVENT_TABLE(MainFrame, wxFrame)
 END_EVENT_TABLE()
 
 MainFrame::MainFrame(wxWindow* parent)
-       : wxFrame(parent, -1, "MainWin", wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE | wxNO_FULL_REPAINT_ON_RESIZE),
-       m_LayoutManager(this),
-       m_pAccel(nullptr),
-       m_filesHistory(_("&File"), "/recent_files", idFileOpenRecentFileClearHistory, wxID_CBFILE01),
-       m_projectsHistory(_("&File"), "/recent_projects", idFileOpenRecentProjectClearHistory, wxID_CBFILE17),
-       m_pCloseFullScreenBtn(nullptr),
-       m_pEdMan(nullptr),
-       m_pPrjMan(nullptr),
-       m_pPrjManUI(nullptr),
-       m_pLogMan(nullptr),
-       m_pInfoPane(nullptr),
-       m_pToolbar(nullptr),
-       m_ToolsMenu(nullptr),
-       m_HelpPluginsMenu(nullptr),
-       m_ScanningForPlugins(false),
-       m_StartupDone(false), // one-time flag
-       m_InitiatedShutdown(false),
-       m_AutoHideLockCounter(0),
-       m_LastCtrlAltTabWindow(0),
-       m_LastLayoutIsTemp(false),
-       m_pScriptConsole(nullptr),
-       m_pBatchBuildDialog(nullptr)
+: wxFrame(parent, -1, "MainWin", wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE | wxNO_FULL_REPAINT_ON_RESIZE),
+m_LayoutManager(this),
+m_pAccel(nullptr),
+m_filesHistory(_("&File"), "/recent_files", idFileOpenRecentFileClearHistory, wxID_CBFILE01),
+m_projectsHistory(_("&File"), "/recent_projects", idFileOpenRecentProjectClearHistory, wxID_CBFILE17),
+m_pCloseFullScreenBtn(nullptr),
+m_pEdMan(nullptr),
+m_pPrjMan(nullptr),
+m_pPrjManUI(nullptr),
+m_pLogMan(nullptr),
+m_pInfoPane(nullptr),
+m_pToolbar(nullptr),
+m_ToolsMenu(nullptr),
+m_HelpPluginsMenu(nullptr),
+m_ScanningForPlugins(false),
+m_StartupDone(false), // one-time flag
+m_InitiatedShutdown(false),
+m_AutoHideLockCounter(0),
+m_LastCtrlAltTabWindow(0),
+m_LastLayoutIsTemp(false),
+m_pScriptConsole(nullptr),
+m_pBatchBuildDialog(nullptr)
 {
     Manager::Get(this); // provide manager with handle to MainFrame (this)
 
@@ -777,11 +777,20 @@ MainFrame::MainFrame(wxWindow* parent)
 
     CreateIDE();
 
-#ifdef __WXMSW__
-    SetIcon(wxICON(A_MAIN_ICON));
+    wxIconBundle iconBundle;
+#ifdef __WXQT__
+    iconBundle.AddIcon(wxIcon("app_16.png", wxBITMAP_TYPE_PNG));
+    iconBundle.AddIcon(wxIcon("app_24.png", wxBITMAP_TYPE_PNG));
+    iconBundle.AddIcon(wxIcon("app_48.png", wxBITMAP_TYPE_PNG));
+    iconBundle.AddIcon(wxIcon("app_256.png", wxBITMAP_TYPE_PNG));
 #else
-    SetIcon(wxIcon(app_xpm));
-#endif // __WXMSW__
+    #ifdef __WXMSW__
+        iconBundle.AddIcon(wxICON(A_MAIN_ICON));
+    #else
+        iconBundle.AddIcon(wxIcon(app_xpm));
+    #endif
+#endif
+    SetIcons(iconBundle);  // Set bundle for window/taskbar
 
     // Even it is possible that the statusbar is not visible at the moment,
     // create the statusbar so the plugins can create their own fields on the it
